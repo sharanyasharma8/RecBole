@@ -109,12 +109,21 @@ class HRM(SequentialRecommender):
             ).values
             # batch_size * embedding_size
         else:
-            for idx, len in enumerate(seq_item_len):
-                if len > self.high_order:
-                    seq_item_len[idx] = self.high_order
-            high_order_item_embedding = torch.sum(seq_item_embedding, dim=1)
-            high_order_item_embedding = torch.div(
-                high_order_item_embedding, seq_item_len.unsqueeze(1).float()
+            valid_item_count = seq_item_len.clamp(max=self.high_order)
+            positions = torch.arange(
+                self.high_order, device=high_order_item_embedding.device
+            ).unsqueeze(0)
+            valid_item_mask = (
+                positions >= (self.high_order - valid_item_count).unsqueeze(1)
+            ).unsqueeze(-1)
+            high_order_item_embedding = (
+                high_order_item_embedding
+                * valid_item_mask.to(high_order_item_embedding.dtype)
+            ).sum(dim=1)
+            high_order_item_embedding = high_order_item_embedding / (
+                valid_item_count.clamp(min=1)
+                .to(high_order_item_embedding.dtype)
+                .unsqueeze(1)
             )
             # batch_size * embedding_size
         hybrid_user_embedding = self.dropout(
