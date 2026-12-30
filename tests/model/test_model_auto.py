@@ -719,12 +719,12 @@ class TestSequentialRecommender(unittest.TestCase):
             short_length = torch.tensor([1], device=device)
             short_output = model(short_history, user, short_length)
             expected_output = (
-                model.user_embedding(user) + model.item_embedding(torch.tensor([1], device=device))
+                model.user_embedding(user)
+                + model.item_embedding(torch.tensor([1], device=device))
             ) / 2
 
             torch.testing.assert_close(short_output, expected_output)
             self.assertEqual(short_length.item(), 1)
-
 
     def test_hrm_with_BPR_loss(self):
         config_dict = {
