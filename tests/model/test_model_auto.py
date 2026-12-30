@@ -687,6 +687,45 @@ class TestSequentialRecommender(unittest.TestCase):
         config_dict = {"model": "HRM", "train_neg_sample_args": None}
         quick_test(config_dict)
 
+    def test_hrm_average_pooling_uses_last_high_order_items(self):
+        config = Config(
+            model="HRM",
+            config_file_list=config_file_list,
+            config_dict={
+                "high_order": 2,
+                "pooling_type_layer_1": "average",
+                "pooling_type_layer_2": "average",
+                "train_neg_sample_args": None,
+            },
+        )
+        dataset = create_dataset(config)
+        model = get_model("HRM")(config, dataset).eval()
+
+        device = model.device
+        user = torch.tensor([1], device=device)
+        first_history = torch.tensor([[1, 2, 3, 4]], device=device)
+        second_history = torch.tensor([[5, 6, 3, 4]], device=device)
+        history_length = torch.tensor([4], device=device)
+
+        with torch.no_grad():
+            model.item_embedding.weight[0].fill_(1000)
+            first_output = model(first_history, user, history_length)
+            second_output = model(second_history, user, history_length)
+
+            torch.testing.assert_close(first_output, second_output)
+            self.assertEqual(history_length.item(), 4)
+
+            short_history = torch.tensor([[1, 0, 0, 0]], device=device)
+            short_length = torch.tensor([1], device=device)
+            short_output = model(short_history, user, short_length)
+            expected_output = (
+                model.user_embedding(user) + model.item_embedding(torch.tensor([1], device=device))
+            ) / 2
+
+            torch.testing.assert_close(short_output, expected_output)
+            self.assertEqual(short_length.item(), 1)
+
+
     def test_hrm_with_BPR_loss(self):
         config_dict = {
             "model": "HRM",
